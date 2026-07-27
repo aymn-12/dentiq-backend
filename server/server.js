@@ -31,7 +31,7 @@ const monthlySummaryRoutes = require('./routes/monthlySummary.routes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const TRUSTED_ORIGIN = process.env.TRUSTED_ORIGIN || 'http://localhost:3000';
+const CORS_ORIGINS = process.env.CORS_ORIGINS || 'http://localhost:3000';
 const ORDER_RATE_MAX = parseInt(process.env.ORDER_RATE_MAX) || 5;
 const ORDER_RATE_WINDOW = parseInt(process.env.ORDER_RATE_WINDOW_MS) || 60 * 1000;
 
@@ -56,7 +56,7 @@ const orderLimiter = rateLimit({
 app.use(helmet());
 
 app.use(cors({
-  origin: TRUSTED_ORIGIN === '*' ? '*' : TRUSTED_ORIGIN.split(',').map(s => s.trim()),
+  origin: CORS_ORIGINS.split(',').map(s => s.trim()),
   credentials: true,
 }));
 
