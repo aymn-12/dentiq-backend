@@ -15,6 +15,7 @@ async function seed() {
 
   const passwordHash = await AdminUser.hashPassword('admin123456');
   const admin = await AdminUser.create({
+    name: 'المدير',
     email: 'admin@dentiq.com',
     passwordHash,
     role: 'SUPER_ADMIN',
