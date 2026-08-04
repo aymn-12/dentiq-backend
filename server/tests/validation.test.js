@@ -188,14 +188,14 @@ test('rejects missing items', () => {
   assert.ok(result.body.errors.some(e => e.includes('منتج')));
 });
 
-test('rejects invalid productId', () => {
+test('rejects empty productId', () => {
   const result = validateSync(createOrderSchema, {
     customerName: 'Ahmed',
     phoneNumber: '07701234567',
     city: 'Baghdad',
     area: 'Mansour',
     deliveryAddress: 'Street 10',
-    items: [{ productId: 'not-a-valid-id', quantity: 1 }],
+    items: [{ productId: '', quantity: 1 }],
   });
 
   assert.equal(result.statusCode, 400);

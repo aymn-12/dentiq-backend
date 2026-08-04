@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { upload, ALLOWED_MIMES, MAX_FILE_SIZE, MAX_IMAGE_COUNT } = require('../middleware/upload');
-const Product = require('../models/Product');
 
 test('upload middleware allows allowed MIME types', () => {
   for (const mime of ALLOWED_MIMES) {
@@ -44,40 +43,6 @@ test('ALLOWED_MIMES contains JPEG, PNG, WebP', () => {
   assert.equal(ALLOWED_MIMES.length, 3);
 });
 
-test('Product model toJSON strips image keys', () => {
-  const product = new Product({
-    name: 'Test',
-    sellingPrice: 100,
-    costPrice: 50,
-    stock: 5,
-    images: [
-      { url: 'https://example.com/img1.jpg', key: 'products/abc/123.jpg' },
-      { url: 'https://example.com/img2.png', key: 'products/abc/456.png' },
-    ],
-  });
-
-  const json = product.toJSON();
-  assert.ok(Array.isArray(json.images));
-  assert.equal(json.images.length, 2);
-  assert.equal(json.images[0].url, 'https://example.com/img1.jpg');
-  assert.equal(json.images[0].key, undefined);
-  assert.equal(json.images[1].url, 'https://example.com/img2.png');
-  assert.equal(json.images[1].key, undefined);
-});
-
-test('Product model toJSON handles empty images', () => {
-  const product = new Product({
-    name: 'No Images',
-    sellingPrice: 100,
-    costPrice: 50,
-    stock: 5,
-  });
-
-  const json = product.toJSON();
-  assert.ok(Array.isArray(json.images));
-  assert.equal(json.images.length, 0);
-});
-
 test('public product mapFunction strips image keys', () => {
   const product = {
     _id: 'abc',
@@ -92,8 +57,6 @@ test('public product mapFunction strips image keys', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-
-  const Product = require('../models/Product');
 
   const result = {
     _id: product._id,

@@ -1,8 +1,6 @@
 const cron = require('node-cron');
-const Order = require('../models/Order');
-const OrderItem = require('../models/OrderItem');
-const Product = require('../models/Product');
-const MonthlySummary = require('../models/MonthlySummary');
+const { AppDataSource } = require('../config/typeorm');
+const crypto = require('crypto');
 
 const TIMEZONE = 'Asia/Baghdad';
 
@@ -31,97 +29,95 @@ function getMonthBoundaries(year, month) {
 async function aggregateMonth(year, month) {
   const { start, end } = getMonthBoundaries(year, month);
 
-  const orderMatch = { createdAt: { $gte: start, $lt: end } };
-  const completedMatch = { ...orderMatch, status: 'COMPLETED' };
+  const orderRepo = AppDataSource.getRepository('Order');
+  const prodRepo = AppDataSource.getRepository('Product');
+  const itemRepo = AppDataSource.getRepository('OrderItem');
 
-  const [orderAgg, productAgg, costAgg] = await Promise.all([
-    Order.aggregate([
-      { $match: orderMatch },
-      {
-        $group: {
-          _id: null,
-          totalOrders: { $sum: 1 },
-          pendingOrders: { $sum: { $cond: [{ $eq: ['$status', 'PENDING'] }, 1, 0] } },
-          confirmedOrders: { $sum: { $cond: [{ $eq: ['$status', 'CONFIRMED'] }, 1, 0] } },
-          preparingOrders: { $sum: { $cond: [{ $eq: ['$status', 'PREPARING'] }, 1, 0] } },
-          completedOrders: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] } },
-          cancelledOrders: { $sum: { $cond: [{ $eq: ['$status', 'CANCELLED'] }, 1, 0] } },
-          totalSales: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, '$totalAmount', 0] } },
-        },
-      },
-    ]),
-    Product.aggregate([
-      {
-        $group: {
-          _id: null,
-          totalProducts: { $sum: 1 },
-          activeProducts: { $sum: { $cond: ['$isActive', 1, 0] } },
-          outOfStockProducts: { $sum: { $cond: [{ $eq: ['$stock', 0] }, 1, 0] } },
-        },
-      },
-    ]),
-    OrderItem.aggregate([
-      {
-        $lookup: {
-          from: 'orders',
-          localField: 'orderId',
-          foreignField: '_id',
-          as: 'order',
-        },
-      },
-      { $unwind: '$order' },
-      { $match: { 'order.status': 'COMPLETED', 'order.createdAt': { $gte: start, $lt: end } } },
-      {
-        $group: {
-          _id: null,
-          totalCosts: { $sum: { $multiply: ['$quantity', '$costPrice'] } },
-        },
-      },
-    ]),
-  ]);
+  const orders = await orderRepo.createQueryBuilder('o')
+    .where('o.createdAt >= :start AND o.createdAt < :end', { start, end })
+    .getMany();
 
-  const orderStats = orderAgg[0] || {
-    totalOrders: 0, pendingOrders: 0, confirmedOrders: 0,
-    preparingOrders: 0, completedOrders: 0, cancelledOrders: 0, totalSales: 0,
-  };
-  const prodStats = productAgg[0] || {
-    totalProducts: 0, activeProducts: 0, outOfStockProducts: 0,
-  };
-  const totalCosts = costAgg[0]?.totalCosts || 0;
+  let totalOrders = orders.length;
+  let pendingOrders = 0;
+  let confirmedOrders = 0;
+  let preparingOrders = 0;
+  let completedOrders = 0;
+  let cancelledOrders = 0;
+  let totalSales = 0;
+
+  for (const o of orders) {
+    if (o.status === 'PENDING') pendingOrders++;
+    else if (o.status === 'CONFIRMED') confirmedOrders++;
+    else if (o.status === 'PREPARING') preparingOrders++;
+    else if (o.status === 'COMPLETED') {
+      completedOrders++;
+      totalSales += parseFloat(o.totalAmount) || 0;
+    } else if (o.status === 'CANCELLED') cancelledOrders++;
+  }
+
+  const products = await prodRepo.find();
+  let totalProducts = products.length;
+  let activeProducts = 0;
+  let outOfStockProducts = 0;
+
+  for (const p of products) {
+    if (p.isActive) activeProducts++;
+    if ((p.stock || 0) === 0) outOfStockProducts++;
+  }
+
+  const completedOrderItems = await itemRepo.createQueryBuilder('item')
+    .innerJoin('orders', 'o', 'item.orderId = o.id')
+    .where('o.status = :status AND o.createdAt >= :start AND o.createdAt < :end', { status: 'COMPLETED', start, end })
+    .getMany();
+
+  let totalCosts = 0;
+  for (const item of completedOrderItems) {
+    totalCosts += (item.quantity || 0) * (parseFloat(item.costPrice) || 0);
+  }
 
   return {
     month,
     year,
-    totalOrders: orderStats.totalOrders,
-    pendingOrders: orderStats.pendingOrders,
-    confirmedOrders: orderStats.confirmedOrders,
-    preparingOrders: orderStats.preparingOrders,
-    completedOrders: orderStats.completedOrders,
-    cancelledOrders: orderStats.cancelledOrders,
-    totalSales: orderStats.totalSales,
+    totalOrders,
+    pendingOrders,
+    confirmedOrders,
+    preparingOrders,
+    completedOrders,
+    cancelledOrders,
+    totalSales,
     totalCosts,
-    totalProfit: orderStats.totalSales - totalCosts,
-    totalProducts: prodStats.totalProducts,
-    activeProducts: prodStats.activeProducts,
-    outOfStockProducts: prodStats.outOfStockProducts,
+    totalProfit: totalSales - totalCosts,
+    totalProducts,
+    activeProducts,
+    outOfStockProducts,
   };
 }
 
 async function snapshotMonth(year, month) {
-  const existing = await MonthlySummary.findOne({ year, month }).lean();
+  const summaryRepo = AppDataSource.getRepository('MonthlySummary');
+  const existing = await summaryRepo.findOneBy({ year, month });
   if (existing) {
     console.log(`[MonthlySummary] Already exists for ${year}-${month}, skipping.`);
     return null;
   }
 
   const data = await aggregateMonth(year, month);
-  const record = await MonthlySummary.create(data);
+  const record = summaryRepo.create({
+    id: crypto.randomBytes(12).toString('hex'),
+    ...data,
+    archivedAt: new Date(),
+  });
+  await summaryRepo.save(record);
   console.log(`[MonthlySummary] Archived ${year}-${month}: ${record.totalOrders} orders, ${(record.totalSales).toLocaleString()} sales`);
   return record;
 }
 
 async function backfillAll() {
-  const oldest = await Order.findOne({}, { createdAt: 1 }).sort({ createdAt: 1 }).lean();
+  const orderRepo = AppDataSource.getRepository('Order');
+  const oldest = await orderRepo.createQueryBuilder('o')
+    .orderBy('o.createdAt', 'ASC')
+    .getOne();
+
   if (!oldest) {
     console.log('[MonthlySummary] No orders found, skipping backfill.');
     return;
@@ -154,7 +150,8 @@ async function snapshotLastMonth() {
 }
 
 async function startMonthlySummaryJob() {
-  const existingCount = await MonthlySummary.countDocuments();
+  const summaryRepo = AppDataSource.getRepository('MonthlySummary');
+  const existingCount = await summaryRepo.count();
 
   if (existingCount === 0) {
     console.log('[MonthlySummary] No archives found. Running backfill...');

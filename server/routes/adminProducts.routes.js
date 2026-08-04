@@ -1,15 +1,39 @@
 const express = require('express');
-const Product = require('../models/Product');
+const { AppDataSource } = require('../config/typeorm');
 const { authenticate } = require('../middleware/auth');
 const { upload, MAX_IMAGE_COUNT } = require('../middleware/upload');
 const storage = require('../storage/storage.module');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { AppError } = require('../utils/AppError');
 const securityLogger = require('../utils/securityLogger');
+const crypto = require('crypto');
 
 const router = express.Router();
 
 router.use(authenticate);
+
+function mapAdminProduct(p) {
+  const sellingPrice = parseFloat(p.sellingPrice) || 0;
+  const costPrice = parseFloat(p.costPrice) || 0;
+  const profitMargin = sellingPrice > 0 ? ((sellingPrice - costPrice) / sellingPrice) * 100 : 0;
+
+  return {
+    _id: p.id,
+    id: p.id,
+    name: p.name,
+    description: p.description || '',
+    sellingPrice,
+    costPrice,
+    stock: p.stock || 0,
+    isActive: Boolean(p.isActive),
+    categoryId: p.category ? p.category.id : p.categoryId,
+    category: p.category ? { _id: p.category.id, id: p.category.id, name: p.category.name } : null,
+    images: (p.images || []).map(img => ({ url: img.url, key: img.key })),
+    profitMargin,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
 
 router.get('/', asyncHandler(async (req, res) => {
   const { page = 1, limit = 50 } = req.query;
@@ -17,36 +41,30 @@ router.get('/', asyncHandler(async (req, res) => {
   const limitNum = Math.min(200, Math.max(1, parseInt(limit) || 50));
   const skip = (pageNum - 1) * limitNum;
 
-  const [products, total] = await Promise.all([
-    Product.find({}).sort({ createdAt: -1 }).skip(skip).limit(limitNum).populate('categoryId', 'name').lean(),
-    Product.countDocuments({}),
-  ]);
+  const prodRepo = AppDataSource.getRepository('Product');
+  const [products, total] = await prodRepo.findAndCount({
+    relations: { category: true, images: true },
+    order: { createdAt: 'DESC' },
+    skip,
+    take: limitNum,
+  });
 
   res.json({
-    products: products.map(p => ({
-      ...p,
-      categoryId: p.categoryId ? p.categoryId._id.toString() : null,
-      category: p.categoryId ? { _id: p.categoryId._id.toString(), name: p.categoryId.name } : null,
-      profitMargin: p.sellingPrice > 0 ? ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100 : 0,
-    })),
+    products: products.map(mapAdminProduct),
     pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
   });
 }));
 
 router.get('/:id', asyncHandler(async (req, res) => {
-  if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-    throw new AppError('معرف المنتج غير صالح', 400);
-  }
-  const product = await Product.findById(req.params.id).populate('categoryId', 'name').lean();
+  const prodRepo = AppDataSource.getRepository('Product');
+  const product = await prodRepo.findOne({
+    where: { id: req.params.id },
+    relations: { category: true, images: true },
+  });
   if (!product) {
     throw new AppError('المنتج غير موجود', 404);
   }
-  res.json({
-    ...product,
-    categoryId: product.categoryId ? product.categoryId._id.toString() : null,
-    category: product.categoryId ? { _id: product.categoryId._id.toString(), name: product.categoryId.name } : null,
-    profitMargin: product.sellingPrice > 0 ? ((product.sellingPrice - product.costPrice) / product.sellingPrice) * 100 : 0,
-  });
+  res.json(mapAdminProduct(product));
 }));
 
 router.post('/', upload.array('images', MAX_IMAGE_COUNT), asyncHandler(async (req, res) => {
@@ -56,42 +74,53 @@ router.post('/', upload.array('images', MAX_IMAGE_COUNT), asyncHandler(async (re
     throw new AppError('اسم المنتج وسعر البيع مطلوبان', 400);
   }
 
-  const product = await Product.create({
+  const prodRepo = AppDataSource.getRepository('Product');
+  const imgRepo = AppDataSource.getRepository('ProductImage');
+
+  const productId = crypto.randomBytes(12).toString('hex');
+  const product = prodRepo.create({
+    id: productId,
     name: name.trim(),
     description: description || '',
     sellingPrice: Number(sellingPrice),
     costPrice: Number(costPrice) || 0,
-    images: [],
     categoryId: categoryId || null,
     stock: Math.max(0, Number(stock) || 0),
-    isActive: isActive !== undefined ? isActive : true,
+    isActive: isActive !== undefined ? (isActive === 'true' || isActive === true) : true,
   });
 
+  await prodRepo.save(product);
+
+  const images = [];
   if (req.files && req.files.length > 0) {
-    const uploaded = [];
     for (const file of req.files) {
       try {
-        const result = await storage.uploadProductImage(product._id.toString(), file.buffer, file.mimetype, file.originalname);
-        uploaded.push(result);
+        const result = await storage.uploadProductImage(productId, file.buffer, file.mimetype, file.originalname);
+        const img = imgRepo.create({
+          productId,
+          url: result.url,
+          key: result.key,
+        });
+        await imgRepo.save(img);
+        images.push(img);
       } catch (uploadErr) {
-        securityLogger.error('Image upload failed', { error: uploadErr.message, productId: product._id.toString() });
+        securityLogger.error('Image upload failed', { error: uploadErr.message, productId });
       }
-    }
-    if (uploaded.length > 0) {
-      product.images = uploaded;
-      await product.save();
     }
   }
 
-  res.status(201).json(product);
+  product.images = images;
+  res.status(201).json(mapAdminProduct(product));
 }));
 
 router.patch('/:id', upload.array('images', MAX_IMAGE_COUNT), asyncHandler(async (req, res) => {
-  if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-    throw new AppError('معرف المنتج غير صالح', 400);
-  }
+  const prodRepo = AppDataSource.getRepository('Product');
+  const imgRepo = AppDataSource.getRepository('ProductImage');
 
-  const product = await Product.findById(req.params.id);
+  const product = await prodRepo.findOne({
+    where: { id: req.params.id },
+    relations: { category: true, images: true },
+  });
   if (!product) {
     throw new AppError('المنتج غير موجود', 404);
   }
@@ -99,7 +128,12 @@ router.patch('/:id', upload.array('images', MAX_IMAGE_COUNT), asyncHandler(async
   const allowed = ['name', 'description', 'sellingPrice', 'costPrice', 'categoryId', 'stock', 'isActive'];
   for (const key of allowed) {
     if (req.body[key] !== undefined) {
-      product[key] = key === 'name' ? req.body[key].trim() : req.body[key];
+      if (key === 'name') product.name = req.body[key].trim();
+      else if (key === 'sellingPrice') product.sellingPrice = Number(req.body[key]);
+      else if (key === 'costPrice') product.costPrice = Number(req.body[key]);
+      else if (key === 'stock') product.stock = Math.max(0, Number(req.body[key]));
+      else if (key === 'isActive') product.isActive = req.body[key] === 'true' || req.body[key] === true;
+      else product[key] = req.body[key];
     }
   }
 
@@ -112,44 +146,57 @@ router.patch('/:id', upload.array('images', MAX_IMAGE_COUNT), asyncHandler(async
     }
   }
 
-  const currentKeys = (product.images || []).map(i => i.key);
+  const currentImages = product.images || [];
+  const currentKeys = currentImages.map(i => i.key);
   const keepKeys = existingImages.map(i => i.key);
-  const toDelete = currentKeys.filter(k => k && !keepKeys.includes(k));
+  const toDeleteKeys = currentKeys.filter(k => k && !keepKeys.includes(k));
 
-  if (toDelete.length > 0) {
+  if (toDeleteKeys.length > 0) {
     try {
-      await storage.deleteImages(toDelete);
+      await storage.deleteImages(toDeleteKeys);
     } catch (delErr) {
-      securityLogger.error('Failed to delete old images from R2', { error: delErr.message, keys: toDelete });
+      securityLogger.error('Failed to delete old images from R2', { error: delErr.message, keys: toDeleteKeys });
+    }
+    for (const key of toDeleteKeys) {
+      await imgRepo.delete({ productId: req.params.id, key });
     }
   }
-
-  const newImages = [...existingImages];
 
   if (req.files && req.files.length > 0) {
     for (const file of req.files) {
       try {
         const result = await storage.uploadProductImage(req.params.id, file.buffer, file.mimetype, file.originalname);
-        newImages.push(result);
+        const newImg = imgRepo.create({
+          productId: req.params.id,
+          url: result.url,
+          key: result.key,
+        });
+        await imgRepo.save(newImg);
       } catch (uploadErr) {
         securityLogger.error('Image upload failed during update', { error: uploadErr.message, productId: req.params.id });
       }
     }
   }
 
-  product.images = newImages;
   product.updatedAt = new Date();
-  await product.save();
+  await prodRepo.save(product);
 
-  res.json(product);
+  const updatedProduct = await prodRepo.findOne({
+    where: { id: req.params.id },
+    relations: { category: true, images: true },
+  });
+
+  res.json(mapAdminProduct(updatedProduct));
 }));
 
 router.delete('/:id', asyncHandler(async (req, res) => {
-  if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-    throw new AppError('معرف المنتج غير صالح', 400);
-  }
+  const prodRepo = AppDataSource.getRepository('Product');
+  const imgRepo = AppDataSource.getRepository('ProductImage');
 
-  const product = await Product.findById(req.params.id);
+  const product = await prodRepo.findOne({
+    where: { id: req.params.id },
+    relations: { images: true },
+  });
   if (!product) {
     throw new AppError('المنتج غير موجود', 404);
   }
@@ -163,7 +210,8 @@ router.delete('/:id', asyncHandler(async (req, res) => {
     }
   }
 
-  await Product.findByIdAndDelete(req.params.id);
+  await imgRepo.delete({ productId: req.params.id });
+  await prodRepo.remove(product);
   res.json({ success: true });
 }));
 

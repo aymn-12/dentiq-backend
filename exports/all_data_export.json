@@ -1,0 +1,177 @@
+{
+  "products": [
+    {
+      "_id": "6a68dcdc76b4c43dc77f75c1",
+      "name": "BISCO ALL-BOND UNIVERSAL – Universal Dental Adhesive (6ml)",
+      "description": "الوصف الكامل\r\n\r\nALL-BOND UNIVERSAL هو لاصق أسنان عالمي من BISCO، مصمم لتبسيط إجراءات اللصق السريرية مع الحفاظ على قوة التصاق عالية ونتائج موثوقة في مختلف التطبيقات السريرية.\r\n\r\nالمميزات\r\n-عبوة واحدة تجمع التخريش والتهيئة واللصق.\r\n-يدعم Total-Etch وSelf-Etch وSelective-Etch.\r\n-متوافق مع الترميمات المباشرة وغير المباشرة.\r\n-متوافق مع المواد Light-Cure وDual-Cure وSelf-Cure دون الحاجة إلى Activator إضافي.\r\n-يحتوي على مونومر MDP لتعزيز قوة الالتصاق.\r\n-سماكة طبقة أقل من 10 ميكرون.\r\n-غير حساس للرطوبة ويمكن استخدامه على السن الرطب أو الجاف أو الرطب قليلًا.\r\n-يساعد على تقليل الحساسية بعد العلاج عند الاستخدام الصحيح.\r\n-يتميز بذوبانية منخفضة في الماء وثبات طويل الأمد.\r\nدواعي الاستعمال\r\n-ترميمات الكمبوزت المباشرة.\r\n-التيجان والجسور والترميمات غير المباشرة.\r\n-تثبيت ترميمات الزركونيا والسيراميك والمعادن وفق بروتوكول الشركة.\r\n-إصلاح الترميمات داخل الفم.\r\n-تقليل حساسية الأسنان وإغلاق الأنابيب العاجية.",
+      "sellingPrice": 100000,
+      "costPrice": 90000,
+      "images": [
+        {
+          "url": "https://pub-831b6626397b4efc98fb3fa7c46360b2.r2.dev/products/6a68dcdc76b4c43dc77f75c1/ed2b185e-1963-48b6-81f0-debb77b01a4e.png",
+          "key": "products/6a68dcdc76b4c43dc77f75c1/ed2b185e-1963-48b6-81f0-debb77b01a4e.png",
+          "createdAt": "2026-07-28T17:54:16.253Z"
+        }
+      ],
+      "categoryId": "6a68dcae76b4c43dc77f75be",
+      "stock": 100,
+      "isActive": true,
+      "createdAt": "2026-07-28T16:46:20.078Z",
+      "updatedAt": "2026-07-28T17:54:16.255Z",
+      "__v": 2
+    },
+    {
+      "_id": "6a68eeed2485d923b2006b0c",
+      "name": "Zoo Pack Orthodontic Elastics",
+      "description": "تُعد Zoo Pack Orthodontic Elastics خيارًا موثوقًا لأطباء تقويم الأسنان، حيث توفر قوة شد مستقرة ومرونة عالية للمساعدة في تحقيق حركة أسنان دقيقة وفعالة. يتم تصنيعها من لاتكس طبي عالي الجودة، وتتوفر بمجموعة واسعة من المقاسات والقوى لتناسب مختلف خطط العلاج.\r\n\r\nالمميزات\r\n-قوة شد ثابتة طوال فترة الاستخدام.\r\n-مرونة عالية لتحسين كفاءة العلاج.\r\n-متوفرة بمقاسات وقوى متعددة.\r\n-لاتكس طبي عالي الجودة.\r\n-عبوة اقتصادية مناسبة للاستخدام اليومي في العيادات.\r\n-سهلة التصنيف بفضل اختلاف ألوان ووسوم العبوات.\r\nالاستخدامات\r\n-علاج حالات تقويم الأسنان.\r\n-إغلاق الفراغات.\r\n-تصحيح الإطباق (Bite Correction).\r\n-استخدامات التقويم بين الفكين (Intermaxillary Elastics).",
+      "sellingPrice": 35000,
+      "costPrice": 20000,
+      "images": [
+        {
+          "url": "https://pub-831b6626397b4efc98fb3fa7c46360b2.r2.dev/products/6a68eeed2485d923b2006b0c/9696c5d4-c1f1-4ee1-9e7b-085686cf506a.png",
+          "key": "products/6a68eeed2485d923b2006b0c/9696c5d4-c1f1-4ee1-9e7b-085686cf506a.png",
+          "createdAt": "2026-07-29T00:29:44.001Z"
+        }
+      ],
+      "categoryId": "6a68ef0e2485d923b2006b19",
+      "stock": 93,
+      "isActive": true,
+      "createdAt": "2026-07-28T18:03:25.601Z",
+      "updatedAt": "2026-07-29T00:29:44.003Z",
+      "__v": 2
+    }
+  ],
+  "monthlysummaries": [
+    {
+      "_id": "6a67d4e096a3c03e421c0cc5",
+      "month": 6,
+      "year": 2026,
+      "totalOrders": 0,
+      "pendingOrders": 0,
+      "confirmedOrders": 0,
+      "preparingOrders": 0,
+      "completedOrders": 0,
+      "cancelledOrders": 0,
+      "totalSales": 0,
+      "totalCosts": 0,
+      "totalProfit": 0,
+      "totalProducts": 0,
+      "activeProducts": 0,
+      "outOfStockProducts": 0,
+      "archivedAt": "2026-07-27T22:00:00.304Z",
+      "__v": 0
+    },
+    {
+      "_id": "6a710f609623ccc7562daa99",
+      "month": 7,
+      "year": 2026,
+      "totalOrders": 1,
+      "pendingOrders": 0,
+      "confirmedOrders": 0,
+      "preparingOrders": 0,
+      "completedOrders": 0,
+      "cancelledOrders": 1,
+      "totalSales": 0,
+      "totalCosts": 0,
+      "totalProfit": 0,
+      "totalProducts": 2,
+      "activeProducts": 2,
+      "outOfStockProducts": 0,
+      "archivedAt": "2026-08-03T22:00:00.303Z",
+      "__v": 0
+    }
+  ],
+  "adminusers": [
+    {
+      "_id": "6a67abf9ddb77975f303e3d4",
+      "email": "admin@dentiq.com",
+      "passwordHash": "$2b$12$L/mZRSvabezGiINTIzmTtObjdNAA4acahHWRYIgIxAoOtY6XQMpNC",
+      "role": "SUPER_ADMIN",
+      "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhNjdhYmY5ZGRiNzc5NzVmMzAzZTNkNCIsImVtYWlsIjoiYWRtaW5AZGVudGlxLmNvbSIsImlhdCI6MTc4NTc5Njg5NiwiZXhwIjoxNzg2NDAxNjk2fQ.SDIjK3xPplcAFFn7Aef0Hho_GN8GI0W_Xeacs7s7RqY",
+      "attempts": 0,
+      "lockUntil": null,
+      "createdAt": "2026-07-27T19:05:29.955Z",
+      "updatedAt": "2026-08-03T22:41:36.450Z",
+      "__v": 0,
+      "name": "المدير"
+    }
+  ],
+  "orderitems": [
+    {
+      "_id": "6a67eba1563a40746645c86e",
+      "orderId": "6a67eba1563a40746645c86c",
+      "productId": "6a67eb18563a40746645c851",
+      "productName": "منتج 1",
+      "quantity": 2,
+      "sellingPrice": 5000,
+      "costPrice": 1000,
+      "__v": 0
+    },
+    {
+      "_id": "6a7119416d07d1c5e85d1fc0",
+      "orderId": "6a7119416d07d1c5e85d1fbe",
+      "productId": "6a68eeed2485d923b2006b0c",
+      "productName": "Zoo Pack Orthodontic Elastics",
+      "quantity": 7,
+      "sellingPrice": 35000,
+      "costPrice": 20000,
+      "__v": 0
+    }
+  ],
+  "orders": [
+    {
+      "_id": "6a67eba1563a40746645c86c",
+      "customerName": "احمد علي",
+      "phoneNumber": "07516181493",
+      "deliveryAddress": "يم ابو حنش",
+      "city": "بغداد",
+      "area": "منصور",
+      "notes": "تيتي",
+      "status": "CANCELLED",
+      "totalAmount": 10000,
+      "createdAt": "2026-07-27T23:37:05.615Z",
+      "updatedAt": "2026-07-27T23:37:56.528Z",
+      "__v": 0
+    },
+    {
+      "_id": "6a7119416d07d1c5e85d1fbe",
+      "customerName": "عبد",
+      "phoneNumber": "040349384309430",
+      "deliveryAddress": "يبيبسيبيسب",
+      "city": "بغداد",
+      "area": "المنصور",
+      "notes": "سيبي",
+      "status": "COMPLETED",
+      "totalAmount": 245000,
+      "createdAt": "2026-08-03T22:42:09.282Z",
+      "updatedAt": "2026-08-03T22:43:55.612Z",
+      "__v": 0
+    }
+  ],
+  "categories": [
+    {
+      "_id": "6a67eacf563a40746645c848",
+      "name": "اداوات طب الاسنان",
+      "isActive": true,
+      "createdAt": "2026-07-27T23:33:35.649Z",
+      "updatedAt": "2026-07-27T23:33:35.649Z",
+      "__v": 0
+    },
+    {
+      "_id": "6a68dcae76b4c43dc77f75be",
+      "name": "مواد الترميم (Restorative Materials)",
+      "isActive": true,
+      "createdAt": "2026-07-28T16:45:34.439Z",
+      "updatedAt": "2026-07-28T16:45:34.440Z",
+      "__v": 0
+    },
+    {
+      "_id": "6a68ef0e2485d923b2006b19",
+      "name": "🦷 مطاط التقويم (Orthodontic Elastics)",
+      "isActive": true,
+      "createdAt": "2026-07-28T18:03:58.916Z",
+      "updatedAt": "2026-07-28T18:03:58.916Z",
+      "__v": 0
+    }
+  ]
+}

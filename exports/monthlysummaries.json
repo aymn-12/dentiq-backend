@@ -1,0 +1,40 @@
+[
+  {
+    "_id": "6a67d4e096a3c03e421c0cc5",
+    "month": 6,
+    "year": 2026,
+    "totalOrders": 0,
+    "pendingOrders": 0,
+    "confirmedOrders": 0,
+    "preparingOrders": 0,
+    "completedOrders": 0,
+    "cancelledOrders": 0,
+    "totalSales": 0,
+    "totalCosts": 0,
+    "totalProfit": 0,
+    "totalProducts": 0,
+    "activeProducts": 0,
+    "outOfStockProducts": 0,
+    "archivedAt": "2026-07-27T22:00:00.304Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a710f609623ccc7562daa99",
+    "month": 7,
+    "year": 2026,
+    "totalOrders": 1,
+    "pendingOrders": 0,
+    "confirmedOrders": 0,
+    "preparingOrders": 0,
+    "completedOrders": 0,
+    "cancelledOrders": 1,
+    "totalSales": 0,
+    "totalCosts": 0,
+    "totalProfit": 0,
+    "totalProducts": 2,
+    "activeProducts": 2,
+    "outOfStockProducts": 0,
+    "archivedAt": "2026-08-03T22:00:00.303Z",
+    "__v": 0
+  }
+]

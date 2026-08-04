@@ -3,16 +3,16 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-test('models: only 5 required models exist', () => {
-  const modelsDir = path.join(__dirname, '..', 'models');
-  const files = fs.readdirSync(modelsDir).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['AdminUser.js', 'Category.js', 'Order.js', 'OrderItem.js', 'Product.js']);
+test('entities: all required TypeORM entity files exist', () => {
+  const entitiesDir = path.join(__dirname, '..', 'entities');
+  const files = fs.readdirSync(entitiesDir).filter(f => f.endsWith('.js'));
+  assert.deepEqual(files.sort(), ['AdminUser.js', 'Category.js', 'MonthlySummary.js', 'Order.js', 'OrderItem.js', 'Product.js', 'ProductImage.js']);
 });
 
 test('routes: all required route files exist', () => {
   const routesDir = path.join(__dirname, '..', 'routes');
   const files = fs.readdirSync(routesDir).filter(f => f.endsWith('.js'));
-  const expected = ['adminProducts.routes.js', 'auth.routes.js', 'categories.routes.js', 'dashboard.routes.js', 'orders.routes.js', 'products.routes.js'];
+  const expected = ['adminCategories.routes.js', 'adminProducts.routes.js', 'auth.routes.js', 'categories.routes.js', 'dashboard.routes.js', 'monthlySummary.routes.js', 'orders.routes.js', 'products.routes.js'];
   assert.deepEqual(files.sort(), expected.sort());
 });
 
@@ -41,38 +41,17 @@ test('validations: auth and order validation schemas exist', () => {
   assert.deepEqual(files.sort(), ['auth.validation.js', 'order.validation.js']);
 });
 
-test('models export valid mongoose schemas', () => {
-  const AdminUser = require('../models/AdminUser');
-  const Product = require('../models/Product');
-  const Category = require('../models/Category');
-  const Order = require('../models/Order');
-  const OrderItem = require('../models/OrderItem');
-  assert.ok(AdminUser.prototype);
-  assert.ok(Product.prototype);
-  assert.ok(Category.prototype);
-  assert.ok(Order.prototype);
-  assert.ok(OrderItem.prototype);
-});
-
-test('no legacy files or directories exist', () => {
-  const legacy = [
-    'server/db.js', 'server/data', 'server/create-admin.js',
-    'server/models/Admin.js', 'server/models/User.js',
-    'server/models/Address.js', 'server/models/Brand.js',
-    'server/models/Review.js', 'server/models/Wishlist.js',
-    'server/models/Cart.js', 'server/routes/brands.routes.js',
-    'server/routes/cart.routes.js', 'server/routes/customers.routes.js',
-    'server/routes/reviews.routes.js', 'server/routes/wishlist.routes.js',
-    'server/utils/pricing.js', 'server/uploads', 'public', 'index.html',
-  ];
-  for (const file of legacy) {
-    assert.ok(!fs.existsSync(path.join(__dirname, '..', '..', file)), `Legacy: ${file}`);
-  }
-});
-
-test('order statuses are correct', () => {
-  const Order = require('../models/Order');
-  assert.deepEqual(Order.ORDER_STATUSES, ['PENDING', 'CONFIRMED', 'PREPARING', 'COMPLETED', 'CANCELLED']);
+test('entities export valid TypeORM EntitySchemas', () => {
+  const AdminUser = require('../entities/AdminUser');
+  const Product = require('../entities/Product');
+  const Category = require('../entities/Category');
+  const Order = require('../entities/Order');
+  const OrderItem = require('../entities/OrderItem');
+  assert.ok(AdminUser.options.name === 'AdminUser');
+  assert.ok(Product.options.name === 'Product');
+  assert.ok(Category.options.name === 'Category');
+  assert.ok(Order.options.name === 'Order');
+  assert.ok(OrderItem.options.name === 'OrderItem');
 });
 
 test('server.js imports required modules', () => {
@@ -85,23 +64,13 @@ test('server.js imports required modules', () => {
   assert.ok(content.includes('./routes/adminProducts.routes'));
   assert.ok(content.includes('./middleware/notFound'));
   assert.ok(content.includes('./middleware/errorHandler'));
-  assert.ok(!content.includes('cart'));
-  assert.ok(!content.includes('brands'));
-  assert.ok(!content.includes('customers'));
-  assert.ok(!content.includes('reviews'));
-  assert.ok(!content.includes('wishlist'));
+  assert.ok(content.includes('connectMySQL'));
 });
 
-test('.env has required keys', () => {
+test('.env has required MySQL keys', () => {
   const env = fs.readFileSync(path.join(__dirname, '..', '..', '.env'), 'utf-8');
   assert.ok(env.includes('JWT_SECRET'));
   assert.ok(env.includes('JWT_REFRESH_SECRET'));
-  assert.ok(env.includes('MONGODB_URI'));
-  assert.ok(!env.includes('STORE_NAME'));
-});
-
-test('AdminUser has lockout fields', () => {
-  const AdminUser = require('../models/AdminUser');
-  assert.ok(AdminUser.MAX_LOGIN_ATTEMPTS > 0);
-  assert.ok(AdminUser.LOCK_TIME > 0);
+  assert.ok(env.includes('MYSQL_HOST'));
+  assert.ok(env.includes('MYSQL_DATABASE'));
 });

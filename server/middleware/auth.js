@@ -1,5 +1,4 @@
 const jwt = require('jsonwebtoken');
-const AdminUser = require('../models/AdminUser');
 const securityLogger = require('../utils/securityLogger');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-jwt-secret-change-in-production';
@@ -9,16 +8,18 @@ const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY = '7d';
 
 function generateAccessToken(admin) {
+  const id = (admin.id || admin._id || '').toString();
   return jwt.sign(
-    { id: admin._id.toString(), email: admin.email, role: admin.role },
+    { id, email: admin.email, role: admin.role },
     JWT_SECRET,
     { expiresIn: ACCESS_TOKEN_EXPIRY }
   );
 }
 
 function generateRefreshToken(admin) {
+  const id = (admin.id || admin._id || '').toString();
   return jwt.sign(
-    { id: admin._id.toString(), email: admin.email },
+    { id, email: admin.email },
     JWT_REFRESH_SECRET,
     { expiresIn: REFRESH_TOKEN_EXPIRY }
   );

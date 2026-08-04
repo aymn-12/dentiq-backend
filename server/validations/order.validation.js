@@ -18,11 +18,9 @@ function noFinancialFields(value, helpers) {
 
 const itemSchema = Joi.object({
   productId: Joi.string()
-    .pattern(objectIdPattern)
     .required()
     .messages({
       'string.empty': 'معرف المنتج مطلوب',
-      'string.pattern.base': 'معرف المنتج غير صالح',
       'any.required': 'معرف المنتج مطلوب',
     }),
 

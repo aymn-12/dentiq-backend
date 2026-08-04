@@ -1,6 +1,6 @@
 require('dotenv').config();
 
-const REQUIRED_ENV = ['MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
+const REQUIRED_ENV = ['MYSQL_HOST', 'MYSQL_DATABASE', 'MYSQL_USER', 'MYSQL_PASSWORD', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
 for (const key of REQUIRED_ENV) {
   if (!process.env[key]) {
     console.error(`Missing required environment variable: ${key}`);
@@ -14,7 +14,7 @@ const helmet = require('helmet');
 const hpp = require('hpp');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
-const { connectDB } = require('./config/db');
+const { connectMySQL } = require('./config/typeorm');
 const securityLogger = require('./utils/securityLogger');
 const { notFound } = require('./middleware/notFound');
 const { errorHandler } = require('./middleware/errorHandler');
@@ -85,7 +85,7 @@ app.use('/api', notFound);
 app.use(errorHandler);
 
 async function start() {
-  await connectDB();
+  await connectMySQL();
 
   const { startMonthlySummaryJob } = require('./jobs/monthlySummary.job');
   await startMonthlySummaryJob();
@@ -96,3 +96,4 @@ async function start() {
 }
 
 start();
+

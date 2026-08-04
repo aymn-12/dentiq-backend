@@ -1,64 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const mongoose = require('mongoose');
-const { connectDB, disconnectDB } = require('../config/db');
-const AdminUser = require('../models/AdminUser');
+const crypto = require('crypto');
 const { authenticate, requireRole, generateAccessToken, generateRefreshToken } = require('../middleware/auth');
 
-async function clean() {
-  await AdminUser.deleteMany({});
-}
-
-test('AdminUser model: hashPassword and comparePassword', async () => {
-  await connectDB();
-  await clean();
-
-  const hash = await AdminUser.hashPassword('test123456');
-  assert.ok(hash);
-  assert.notEqual(hash, 'test123456');
-
-  const admin = await AdminUser.create({
-    email: 'test@example.com',
-    passwordHash: hash,
-    role: 'ADMIN',
-  });
-
-  const isMatch = await admin.comparePassword('test123456');
-  assert.equal(isMatch, true);
-
-  const isNotMatch = await admin.comparePassword('wrongpassword');
-  assert.equal(isNotMatch, false);
-
-  await clean();
-  await disconnectDB();
-});
-
-test('AdminUser toJSON excludes passwordHash and refreshToken', async () => {
-  await connectDB();
-  await clean();
-
-  const hash = await AdminUser.hashPassword('test123456');
-  const admin = await AdminUser.create({
-    email: 'test@example.com',
-    passwordHash: hash,
-    role: 'ADMIN',
-    refreshToken: 'some-token',
-  });
-
-  const json = admin.toJSON();
-  assert.equal(json.passwordHash, undefined);
-  assert.equal(json.refreshToken, undefined);
-  assert.equal(json.email, 'test@example.com');
-  assert.equal(json.role, 'ADMIN');
-
-  await clean();
-  await disconnectDB();
-});
-
 test('generateAccessToken produces valid JWT', async () => {
-  const admin = { _id: new mongoose.Types.ObjectId(), email: 'admin@test.com', role: 'SUPER_ADMIN' };
+  const admin = { id: crypto.randomBytes(12).toString('hex'), email: 'admin@test.com', role: 'SUPER_ADMIN' };
   const token = generateAccessToken(admin);
 
   const decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev-jwt-secret-change-in-production');
@@ -67,7 +14,7 @@ test('generateAccessToken produces valid JWT', async () => {
 });
 
 test('generateRefreshToken produces valid JWT', async () => {
-  const admin = { _id: new mongoose.Types.ObjectId(), email: 'admin@test.com' };
+  const admin = { id: crypto.randomBytes(12).toString('hex'), email: 'admin@test.com' };
   const token = generateRefreshToken(admin);
 
   const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET || 'dev-jwt-refresh-secret-change-in-production');
@@ -99,8 +46,9 @@ test('authenticate middleware rejects invalid token', () => {
 });
 
 test('authenticate middleware accepts valid token', () => {
+  const testId = crypto.randomBytes(12).toString('hex');
   const token = jwt.sign(
-    { id: new mongoose.Types.ObjectId().toString(), email: 'admin@test.com', role: 'ADMIN' },
+    { id: testId, email: 'admin@test.com', role: 'ADMIN' },
     process.env.JWT_SECRET || 'dev-jwt-secret-change-in-production',
     { expiresIn: '15m' }
   );
@@ -109,7 +57,7 @@ test('authenticate middleware accepts valid token', () => {
   let called = false;
   authenticate(req, {}, () => { called = true; });
   assert.equal(called, true);
-  assert.ok(req.adminId);
+  assert.equal(req.adminId, testId);
   assert.equal(req.adminRole, 'ADMIN');
 });
 

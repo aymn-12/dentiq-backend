@@ -1,7 +1,5 @@
 const express = require('express');
-const Order = require('../models/Order');
-const OrderItem = require('../models/OrderItem');
-const Product = require('../models/Product');
+const { AppDataSource } = require('../config/typeorm');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -34,90 +32,84 @@ function getMonthBoundaries(year, month) {
 router.get('/summary', asyncHandler(async (req, res) => {
   const { year, month } = getCurrentMonthBaghdad();
   const { start, end } = getMonthBoundaries(year, month);
-  const orderMatch = { createdAt: { $gte: start, $lt: end } };
 
-  const [orderAgg, productAgg, costAgg] = await Promise.all([
-    Order.aggregate([
-      { $match: orderMatch },
-      {
-        $group: {
-          _id: null,
-          totalOrders: { $sum: 1 },
-          pendingOrders: { $sum: { $cond: [{ $eq: ['$status', 'PENDING'] }, 1, 0] } },
-          confirmedOrders: { $sum: { $cond: [{ $eq: ['$status', 'CONFIRMED'] }, 1, 0] } },
-          preparingOrders: { $sum: { $cond: [{ $eq: ['$status', 'PREPARING'] }, 1, 0] } },
-          completedOrders: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] } },
-          cancelledOrders: { $sum: { $cond: [{ $eq: ['$status', 'CANCELLED'] }, 1, 0] } },
-          totalSales: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, '$totalAmount', 0] } },
-        },
-      },
-    ]),
-    Product.aggregate([
-      {
-        $group: {
-          _id: null,
-          totalProducts: { $sum: 1 },
-          activeProducts: { $sum: { $cond: ['$isActive', 1, 0] } },
-          outOfStockProducts: { $sum: { $cond: [{ $eq: ['$stock', 0] }, 1, 0] } },
-        },
-      },
-    ]),
-    OrderItem.aggregate([
-      {
-        $lookup: {
-          from: 'orders',
-          localField: 'orderId',
-          foreignField: '_id',
-          as: 'order',
-        },
-      },
-      { $unwind: '$order' },
-      { $match: { 'order.status': 'COMPLETED', 'order.createdAt': { $gte: start, $lt: end } } },
-      {
-        $group: {
-          _id: null,
-          totalCosts: { $sum: { $multiply: ['$quantity', '$costPrice'] } },
-        },
-      },
-    ]),
-  ]);
+  const orderRepo = AppDataSource.getRepository('Order');
+  const prodRepo = AppDataSource.getRepository('Product');
 
-  const orderStats = orderAgg[0] || {
-    totalOrders: 0, pendingOrders: 0, confirmedOrders: 0,
-    preparingOrders: 0, completedOrders: 0, cancelledOrders: 0, totalSales: 0,
-  };
-  const prodStats = productAgg[0] || {
-    totalProducts: 0, activeProducts: 0, outOfStockProducts: 0,
-  };
-  const totalCosts = costAgg[0]?.totalCosts || 0;
+  const orders = await orderRepo.createQueryBuilder('o')
+    .where('o.createdAt >= :start AND o.createdAt < :end', { start, end })
+    .getMany();
+
+  let totalOrders = orders.length;
+  let pendingOrders = 0;
+  let confirmedOrders = 0;
+  let preparingOrders = 0;
+  let completedOrders = 0;
+  let cancelledOrders = 0;
+  let totalSales = 0;
+
+  for (const o of orders) {
+    if (o.status === 'PENDING') pendingOrders++;
+    else if (o.status === 'CONFIRMED') confirmedOrders++;
+    else if (o.status === 'PREPARING') preparingOrders++;
+    else if (o.status === 'COMPLETED') {
+      completedOrders++;
+      totalSales += parseFloat(o.totalAmount) || 0;
+    } else if (o.status === 'CANCELLED') cancelledOrders++;
+  }
+
+  const products = await prodRepo.find();
+  let totalProducts = products.length;
+  let activeProducts = 0;
+  let outOfStockProducts = 0;
+
+  for (const p of products) {
+    if (p.isActive) activeProducts++;
+    if ((p.stock || 0) === 0) outOfStockProducts++;
+  }
+
+  const itemRepo = AppDataSource.getRepository('OrderItem');
+  const completedOrderItems = await itemRepo.createQueryBuilder('item')
+    .innerJoin('orders', 'o', 'item.orderId = o.id')
+    .where('o.status = :status AND o.createdAt >= :start AND o.createdAt < :end', { status: 'COMPLETED', start, end })
+    .getMany();
+
+  let totalCosts = 0;
+  for (const item of completedOrderItems) {
+    totalCosts += (item.quantity || 0) * (parseFloat(item.costPrice) || 0);
+  }
 
   res.json({
-    totalOrders: orderStats.totalOrders,
-    pendingOrders: orderStats.pendingOrders,
-    confirmedOrders: orderStats.confirmedOrders,
-    preparingOrders: orderStats.preparingOrders,
-    completedOrders: orderStats.completedOrders,
-    cancelledOrders: orderStats.cancelledOrders,
-    totalSales: orderStats.totalSales,
+    totalOrders,
+    pendingOrders,
+    confirmedOrders,
+    preparingOrders,
+    completedOrders,
+    cancelledOrders,
+    totalSales,
     totalCosts,
-    totalProfit: orderStats.totalSales - totalCosts,
-    totalProducts: prodStats.totalProducts,
-    activeProducts: prodStats.activeProducts,
-    outOfStockProducts: prodStats.outOfStockProducts,
+    totalProfit: totalSales - totalCosts,
+    totalProducts,
+    activeProducts,
+    outOfStockProducts,
   });
 }));
 
 router.get('/orders-status', asyncHandler(async (req, res) => {
-  const result = await Order.aggregate([
-    { $group: { _id: '$status', count: { $sum: 1 } } },
-  ]);
+  const orderRepo = AppDataSource.getRepository('Order');
+  const rawCounts = await orderRepo.createQueryBuilder('o')
+    .select('o.status', 'status')
+    .addSelect('COUNT(*)', 'count')
+    .groupBy('o.status')
+    .getRawMany();
 
   const statusMap = {
     PENDING: 0, CONFIRMED: 0, PREPARING: 0, COMPLETED: 0, CANCELLED: 0,
   };
-  for (const row of result) {
-    if (statusMap[row._id] !== undefined) {
-      statusMap[row._id] = row.count;
+
+  for (const row of rawCounts) {
+    if (statusMap[row.status] !== undefined) {
+      statusMap[row.status] = parseInt(row.count) || 0;
     }
   }
 
@@ -133,52 +125,51 @@ router.get('/sales', asyncHandler(async (req, res) => {
   startDate.setDate(startDate.getDate() - Math.max(1, parseInt(range) || 30));
   startDate.setHours(0, 0, 0, 0);
 
-  let groupId;
+  const orderRepo = AppDataSource.getRepository('Order');
+  const itemRepo = AppDataSource.getRepository('OrderItem');
 
-  switch (period) {
-    case 'yearly':
-      groupId = { year: { $year: '$createdAt' } };
-      break;
-    case 'monthly':
-      groupId = { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } };
-      break;
-    case 'weekly':
-      groupId = { year: { $year: '$createdAt' }, week: { $isoWeek: '$createdAt' } };
-      break;
-    case 'daily':
-    default:
-      groupId = { year: { $year: '$createdAt' }, month: { $month: '$createdAt' }, day: { $dayOfMonth: '$createdAt' } };
-      break;
+  const completedOrders = await orderRepo.createQueryBuilder('o')
+    .where('o.status = :status AND o.createdAt >= :startDate AND o.createdAt <= :endDate', {
+      status: 'COMPLETED',
+      startDate,
+      endDate,
+    })
+    .getMany();
+
+  const salesByDate = {};
+  for (const o of completedOrders) {
+    const key = formatDateKey(new Date(o.createdAt), period);
+    salesByDate[key] = (salesByDate[key] || 0) + (parseFloat(o.totalAmount) || 0);
   }
 
-  const match = { status: 'COMPLETED', createdAt: { $gte: startDate, $lte: endDate } };
-  const completedOrderIds = await Order.distinct('_id', match);
+  const completedOrderIds = completedOrders.map(o => o.id);
+  const costsByDate = {};
 
-  const [salesByPeriod, costsByPeriod] = await Promise.all([
-    Order.aggregate([{ $match: match }, { $group: { _id: groupId, sales: { $sum: '$totalAmount' } } }, { $sort: { _id: 1 } }]),
-    OrderItem.aggregate([
-      { $match: { orderId: { $in: completedOrderIds } } },
-      { $group: { _id: groupId, costs: { $sum: { $multiply: ['$quantity', '$costPrice'] } } } },
-      { $sort: { _id: 1 } },
-    ]),
-  ]);
+  if (completedOrderIds.length > 0) {
+    const items = await itemRepo.createQueryBuilder('item')
+      .where('item.orderId IN (:...ids)', { ids: completedOrderIds })
+      .getMany();
 
-  const costsMap = {};
-  for (const row of costsByPeriod) costsMap[dateKey(row._id, period)] = row.costs;
+    const orderMap = {};
+    for (const o of completedOrders) orderMap[o.id] = new Date(o.createdAt);
 
-  const dataMap = {};
-  for (const row of salesByPeriod) {
-    const key = dateKey(row._id, period);
-    const costs = costsMap[key] || 0;
-    dataMap[key] = { sales: row.sales, costs, profit: row.sales - costs };
+    for (const item of items) {
+      const orderDate = orderMap[item.orderId];
+      if (orderDate) {
+        const key = formatDateKey(orderDate, period);
+        const itemCost = (item.quantity || 0) * (parseFloat(item.costPrice) || 0);
+        costsByDate[key] = (costsByDate[key] || 0) + itemCost;
+      }
+    }
   }
 
   const result = [];
   const cursor = new Date(startDate);
   while (cursor <= endDate) {
-    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
-    const entry = dataMap[key] || { sales: 0, costs: 0, profit: 0 };
-    result.push({ date: key, ...entry });
+    const key = formatDateKey(cursor, 'daily');
+    const sales = salesByDate[key] || 0;
+    const costs = costsByDate[key] || 0;
+    result.push({ date: key, sales, costs, profit: sales - costs });
     cursor.setDate(cursor.getDate() + 1);
   }
 
@@ -187,7 +178,12 @@ router.get('/sales', asyncHandler(async (req, res) => {
 
 router.get('/products', requireRole('ADMIN', 'SUPER_ADMIN'), asyncHandler(async (req, res) => {
   const { range } = req.query;
-  const matchConditions = { 'order.status': 'COMPLETED' };
+  const itemRepo = AppDataSource.getRepository('OrderItem');
+  const prodRepo = AppDataSource.getRepository('Product');
+
+  const qb = itemRepo.createQueryBuilder('item')
+    .innerJoin('orders', 'o', 'item.orderId = o.id')
+    .where('o.status = :status', { status: 'COMPLETED' });
 
   if (range) {
     const endDate = new Date();
@@ -195,70 +191,54 @@ router.get('/products', requireRole('ADMIN', 'SUPER_ADMIN'), asyncHandler(async 
     const startDate = new Date(endDate);
     startDate.setDate(startDate.getDate() - Math.max(1, parseInt(range) || 30));
     startDate.setHours(0, 0, 0, 0);
-    matchConditions['order.createdAt'] = { $gte: startDate, $lte: endDate };
+    qb.andWhere('o.createdAt >= :startDate AND o.createdAt <= :endDate', { startDate, endDate });
   }
 
-  const result = await OrderItem.aggregate([
-    {
-      $lookup: {
-        from: 'orders',
-        localField: 'orderId',
-        foreignField: '_id',
-        as: 'order',
-      },
-    },
-    { $unwind: '$order' },
-    { $match: matchConditions },
-    {
-      $group: {
-        _id: '$productId',
-        productName: { $first: '$productName' },
-        quantitySold: { $sum: '$quantity' },
-        revenue: { $sum: { $multiply: ['$quantity', '$sellingPrice'] } },
-        totalCost: { $sum: { $multiply: ['$quantity', '$costPrice'] } },
-      },
-    },
-    {
-      $addFields: {
-        profit: { $subtract: ['$revenue', '$totalCost'] },
-      },
-    },
-    { $sort: { quantitySold: -1 } },
-    { $limit: 20 },
-  ]);
+  const items = await qb.getMany();
+  const productAgg = {};
 
-  const lowStock = await Product.find({ isActive: true, stock: { $gt: 0, $lte: 5 } })
-    .sort({ stock: 1 })
-    .limit(10)
-    .lean();
+  for (const item of items) {
+    const key = item.productName;
+    if (!productAgg[key]) {
+      productAgg[key] = { productName: item.productName, quantitySold: 0, revenue: 0, totalCost: 0 };
+    }
+    const q = item.quantity || 0;
+    const sPrice = parseFloat(item.sellingPrice) || 0;
+    const cPrice = parseFloat(item.costPrice) || 0;
+
+    productAgg[key].quantitySold += q;
+    productAgg[key].revenue += q * sPrice;
+    productAgg[key].totalCost += q * cPrice;
+  }
+
+  const bestSelling = Object.values(productAgg)
+    .map(p => ({ ...p, profit: p.revenue - p.totalCost }))
+    .sort((a, b) => b.quantitySold - a.quantitySold)
+    .slice(0, 20);
+
+  const lowStockProducts = await prodRepo.createQueryBuilder('p')
+    .where('p.isActive = true AND p.stock > 0 AND p.stock <= 5')
+    .orderBy('p.stock', 'ASC')
+    .take(10)
+    .getMany();
 
   res.json({
-    bestSelling: result.map(p => ({
-      productName: p.productName,
-      quantitySold: p.quantitySold,
-      revenue: p.revenue,
-      profit: p.profit,
-    })),
-    lowStock: lowStock.map(p => ({
-      productId: p._id,
+    bestSelling,
+    lowStock: lowStockProducts.map(p => ({
+      productId: p.id,
       productName: p.name,
       stock: p.stock,
     })),
   });
 }));
 
-function dateKey(id, period) {
-  if (period === 'yearly') return `${id.year}`;
-  if (period === 'monthly') return `${id.year}-${String(id.month).padStart(2, '0')}`;
-  if (period === 'weekly') return `${id.year}-W${String(id.week).padStart(2, '0')}`;
-  return `${id.year}-${String(id.month).padStart(2, '0')}-${String(id.day).padStart(2, '0')}`;
-}
-
-function formatDate(id, period) {
-  if (period === 'yearly') return `${id.year}`;
-  if (period === 'monthly') return `${id.year}-${String(id.month).padStart(2, '0')}`;
-  if (period === 'weekly') return `${id.year}-W${String(id.week).padStart(2, '0')}`;
-  return `${id.year}-${String(id.month).padStart(2, '0')}-${String(id.day).padStart(2, '0')}`;
+function formatDateKey(date, period) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  if (period === 'yearly') return `${y}`;
+  if (period === 'monthly') return `${y}-${m}`;
+  return `${y}-${m}-${d}`;
 }
 
 module.exports = router;
