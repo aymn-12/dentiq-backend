@@ -125,6 +125,11 @@ publicRouter.post('/', validate(createOrderSchema), asyncHandler(async (req, res
 
   securityLogger.info('Order created', { orderId: order.id });
 
+  const { sendOrderNotificationEmail } = require('../services/brevo.service');
+  sendOrderNotificationEmail(order, publicItems).catch(err => {
+    securityLogger.error('Async order email notification error', { error: err.message, orderId: order.id });
+  });
+
   res.status(201).json({
     order: {
       _id: order.id,
