@@ -31,7 +31,7 @@ const monthlySummaryRoutes = require('./routes/monthlySummary.routes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const CORS_ORIGINS = process.env.CORS_ORIGINS || 'http://localhost:3000,https://dentiq-admin.vercel.app,https://dentiq-six.vercel.app,https://www.dentiq7.com,https://dentiq7.com';
+const CORS_ORIGINS = process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:3001,https://dentiq-admin.vercel.app,https://dentiq-six.vercel.app,https://www.dentiq7.com,https://dentiq7.com';
 const ORDER_RATE_MAX = parseInt(process.env.ORDER_RATE_MAX) || 5;
 const ORDER_RATE_WINDOW = parseInt(process.env.ORDER_RATE_WINDOW_MS) || 60 * 1000;
 
