@@ -150,7 +150,7 @@ publicRouter.post('/', validate(createOrderSchema), asyncHandler(async (req, res
 }));
 
 adminRouter.get('/', asyncHandler(async (req, res) => {
-  const { status, page = 1, limit = 50 } = req.query;
+  const { status, page = 1, limit = 50, search } = req.query;
 
   const pageNum = Math.max(1, parseInt(page) || 1);
   const limitNum = Math.min(200, Math.max(1, parseInt(limit) || 50));
@@ -160,7 +160,15 @@ adminRouter.get('/', asyncHandler(async (req, res) => {
   const qb = orderRepo.createQueryBuilder('order');
 
   if (status && ORDER_STATUSES.includes(status)) {
-    qb.where('order.status = :status', { status });
+    qb.andWhere('order.status = :status', { status });
+  }
+
+  if (search && search.trim() !== '') {
+    const searchTerm = `%${search.trim()}%`;
+    qb.andWhere(
+      '(order.id LIKE :search OR order.customerName LIKE :search OR order.phoneNumber LIKE :search)',
+      { search: searchTerm }
+    );
   }
 
   qb.orderBy('order.createdAt', 'DESC').skip(skip).take(limitNum);

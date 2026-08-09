@@ -1,5 +1,6 @@
 const express = require('express');
 const { AppDataSource } = require('../config/typeorm');
+const { Like } = require('typeorm');
 const { authenticate } = require('../middleware/auth');
 const { upload, MAX_IMAGE_COUNT } = require('../middleware/upload');
 const storage = require('../storage/storage.module');
@@ -36,13 +37,24 @@ function mapAdminProduct(p) {
 }
 
 router.get('/', asyncHandler(async (req, res) => {
-  const { page = 1, limit = 50 } = req.query;
+  const { page = 1, limit = 50, search } = req.query;
   const pageNum = Math.max(1, parseInt(page) || 1);
   const limitNum = Math.min(200, Math.max(1, parseInt(limit) || 50));
   const skip = (pageNum - 1) * limitNum;
 
   const prodRepo = AppDataSource.getRepository('Product');
+  
+  const whereConditions = [];
+  if (search && search.trim() !== '') {
+    const likeSearch = Like(`%${search.trim()}%`);
+    whereConditions.push(
+      { name: likeSearch },
+      { description: likeSearch }
+    );
+  }
+
   const [products, total] = await prodRepo.findAndCount({
+    where: whereConditions.length > 0 ? whereConditions : undefined,
     relations: { category: true, images: true },
     order: { createdAt: 'DESC' },
     skip,
